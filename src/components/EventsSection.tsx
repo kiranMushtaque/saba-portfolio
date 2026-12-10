@@ -1,8 +1,12 @@
 import { useMemo, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
-import { portfolioData, type EventItem } from '../data/portfolioData';
+import { ArrowUpRight } from 'lucide-react';
+import { usePortfolioData } from '../context/PortfolioOverridesContext';
+import type { EventItem } from '../data/portfolioData';
+import EventModal from './EventModal';
+import PhotoPlaceholder from './PhotoPlaceholder';
 import Reveal from './Reveal';
 import SectionHeading from './SectionHeading';
+import Tilt3DCard from './Tilt3DCard';
 
 type EventFilter = 'all' | 'expos' | 'universities' | 'civic';
 
@@ -32,9 +36,10 @@ function matchesFilter(ev: EventItem, filter: EventFilter): boolean {
 }
 
 export default function EventsSection() {
-  const { events } = portfolioData;
+  const { effectiveData } = usePortfolioData();
+  const { events } = effectiveData;
   const [filter, setFilter] = useState<EventFilter>('all');
-  const prefersReducedMotion = useReducedMotion();
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
   const filteredEvents = useMemo(
     () => events.selectedEvents.filter((ev) => matchesFilter(ev, filter)),
@@ -47,6 +52,9 @@ export default function EventsSection() {
     { id: 'universities', label: 'Universities & Campus' },
     { id: 'civic', label: 'Governor House & League' },
   ];
+
+  const activeModalEvent =
+    selectedIndex !== null ? filteredEvents[selectedIndex] ?? null : null;
 
   return (
     <section
@@ -70,7 +78,7 @@ export default function EventsSection() {
           </h3>
 
           <div
-            className="flex flex-wrap items-center gap-1.5 bg-[#0B0B0D] p-1 border border-[#FAF8F5]/10"
+            className="flex flex-wrap items-center gap-1.5 border border-[#FAF8F5]/10 bg-[#0B0B0D] p-1"
             role="tablist"
             aria-label="Filter events by category"
           >
@@ -82,10 +90,13 @@ export default function EventsSection() {
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setFilter(tab.id)}
+                  onClick={() => {
+                    setFilter(tab.id);
+                    setSelectedIndex(null);
+                  }}
                   className={`px-3.5 py-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
                     active
-                      ? 'bg-[#C69583] text-[#0B0B0D] font-semibold'
+                      ? 'bg-[#C69583] font-semibold text-[#0B0B0D]'
                       : 'text-[#CFC8C0] hover:text-[#FAF8F5]'
                   }`}
                 >
@@ -96,47 +107,54 @@ export default function EventsSection() {
           </div>
         </Reveal>
 
-        {/* Selected Events Grid */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredEvents.map((eventItem) => (
-            <motion.article
+        {/* Selected Events Grid with Photo Cards & Click-to-View Lightbox */}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredEvents.map((eventItem, idx) => (
+            <Tilt3DCard
               key={eventItem.id}
-              layout={!prefersReducedMotion}
-              whileHover={prefersReducedMotion ? undefined : { y: -3 }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              className="group flex flex-col justify-between border border-[#FAF8F5]/10 bg-[#1B1B1F] p-5 transition-colors duration-150 hover:border-[#C69583]/50"
+              className="h-full"
+              maxTilt={5}
+              glareOpacity={0.14}
             >
-              {eventItem.image && (
-                <div className="mb-4 aspect-[16/10] overflow-hidden border border-[#FAF8F5]/10">
-                  <img
+              <article className="group flex h-full flex-col border border-[#FAF8F5]/12 bg-[#1B1B1F] transition-colors duration-150 hover:border-[#C69583]/60">
+                <button
+                  type="button"
+                  onClick={() => setSelectedIndex(idx)}
+                  className="flex h-full flex-col text-left focus-visible:outline-2 focus-visible:outline-[#C69583]"
+                >
+                  <PhotoPlaceholder
                     src={eventItem.image}
                     alt={eventItem.title}
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover"
+                    label={`Event Photo · 16:10`}
+                    aspectClass="aspect-[16/10]"
+                    variant="dark"
                   />
-                </div>
-              )}
 
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold tracking-[0.18em] tabular-nums text-[#C69583]">
-                    {eventItem.index}
-                  </span>
-                  <span
-                    className="h-px w-6 bg-[#FAF8F5]/15 transition-colors duration-150 group-hover:bg-[#C69583]/60"
-                    aria-hidden="true"
-                  />
-                </div>
-                <h4 className="mt-3 font-serif text-xl font-medium leading-snug text-[#FAF8F5] group-hover:text-[#DDB6A7] transition-colors duration-150">
-                  {eventItem.title}
-                </h4>
-              </div>
-            </motion.article>
+                  <div className="flex flex-1 flex-col justify-between p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-semibold tracking-[0.18em] tabular-nums text-[#C69583]">
+                        {eventItem.index}
+                      </span>
+                      <ArrowUpRight
+                        className="h-4 w-4 text-[#A8A097] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#C69583]"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <h4 className="mt-2.5 font-serif text-xl font-medium leading-snug text-[#FAF8F5] transition-colors duration-150 group-hover:text-[#DDB6A7]">
+                      {eventItem.title}
+                    </h4>
+                  </div>
+                </button>
+              </article>
+            </Tilt3DCard>
           ))}
         </div>
 
         {/* Event Management & Execution Lifecycle */}
-        <Reveal delay={0.1} className="mt-16 border border-[#FAF8F5]/12 bg-[#0E0E11] p-7 sm:p-10">
+        <Reveal
+          delay={0.1}
+          className="mt-16 border border-[#FAF8F5]/12 bg-[#0E0E11] p-7 sm:p-10"
+        >
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
             <div className="lg:col-span-5">
               <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#C69583]">
@@ -166,6 +184,24 @@ export default function EventsSection() {
           </div>
         </Reveal>
       </div>
+
+      <EventModal
+        eventItem={activeModalEvent}
+        roleSummary={events.roleSummary}
+        onClose={() => setSelectedIndex(null)}
+        onPrev={() =>
+          setSelectedIndex((prev) =>
+            prev === null
+              ? 0
+              : (prev - 1 + filteredEvents.length) % filteredEvents.length,
+          )
+        }
+        onNext={() =>
+          setSelectedIndex((prev) =>
+            prev === null ? 0 : (prev + 1) % filteredEvents.length,
+          )
+        }
+      />
     </section>
   );
 }

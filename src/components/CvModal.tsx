@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Download, Printer, X } from 'lucide-react';
-import { portfolioData } from '../data/portfolioData';
+import { usePortfolioData } from '../context/PortfolioOverridesContext';
 
 interface CvModalProps {
   isOpen: boolean;
@@ -8,6 +8,8 @@ interface CvModalProps {
 }
 
 export default function CvModal({ isOpen, onClose }: CvModalProps) {
+  const { effectiveData } = usePortfolioData();
+
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -19,10 +21,10 @@ export default function CvModal({ isOpen, onClose }: CvModalProps) {
 
   if (!isOpen) return null;
 
-  const handleDownloadHtmlCv = () => {
-    const { profile, about, experience, portfolio, events, skills, beyondWork, contact } =
-      portfolioData;
+  const { profile, about, experience, portfolio, events, skills, contact } =
+    effectiveData;
 
+  const handleDownloadHtmlCv = () => {
     const htmlContent = `<!doctype html>
 <html lang="en">
 <head>
@@ -74,9 +76,6 @@ export default function CvModal({ isOpen, onClose }: CvModalProps) {
     .map((g) => `<p><strong>${g.title}:</strong> ${g.items.join(', ')}</p>`)
     .join('')}
 
-  <h2>${beyondWork.heading}</h2>
-  <p>${beyondWork.items.map((b) => b.title).join(' · ')}</p>
-
   <h2>${contact.heading}</h2>
   <p>Location: ${contact.location} · Email: ${contact.email || contact.emailLabel} · LinkedIn: ${contact.linkedinUrl || contact.linkedinLabel} · WhatsApp: ${contact.whatsappNumber || contact.whatsappLabel}</p>
 </body>
@@ -93,8 +92,6 @@ export default function CvModal({ isOpen, onClose }: CvModalProps) {
     URL.revokeObjectURL(url);
   };
 
-  const { profile, about, experience, portfolio, events, skills, contact } = portfolioData;
-
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0B0D]/80 p-4 sm:p-6"
@@ -108,7 +105,7 @@ export default function CvModal({ isOpen, onClose }: CvModalProps) {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="no-print flex items-center justify-between gap-4 border-b border-[#1C1C1F]/12 bg-[#F3ECE4] px-6 py-4">
+        <div className="no-print flex flex-col gap-3 border-b border-[#1C1C1F]/12 bg-[#F3ECE4] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6">
           <div>
             <h3 id="cv-modal-title" className="font-serif text-xl font-semibold">
               Curriculum Vitae — {profile.name}

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   CheckCircle2,
   Download,
@@ -8,7 +8,7 @@ import {
   MessageCircle,
   Send,
 } from 'lucide-react';
-import { portfolioData } from '../data/portfolioData';
+import { usePortfolioData } from '../context/PortfolioOverridesContext';
 import Reveal from './Reveal';
 import SectionHeading from './SectionHeading';
 
@@ -16,8 +16,11 @@ interface ContactSectionProps {
   onOpenCv: () => void;
 }
 
+const DRAFT_STORAGE_KEY = 'saba_portfolio_contact_draft_v1';
+
 export default function ContactSection({ onOpenCv }: ContactSectionProps) {
-  const { contact, profile, sectionVisibility } = portfolioData;
+  const { effectiveData } = usePortfolioData();
+  const { contact, profile, sectionVisibility } = effectiveData;
   const sectionNumber = sectionVisibility.education ? '08' : '07';
 
   const [name, setName] = useState('');
@@ -26,6 +29,32 @@ export default function ContactSection({ onOpenCv }: ContactSectionProps) {
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.name) setName(parsed.name);
+        if (parsed.email) setEmail(parsed.email);
+        if (parsed.subject) setSubject(parsed.subject);
+        if (parsed.message) setMessage(parsed.message);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        DRAFT_STORAGE_KEY,
+        JSON.stringify({ name, email, subject, message }),
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [name, email, subject, message]);
 
   const handleCvAction = () => {
     if (profile.cvUrl && profile.cvUrl.trim().length > 0) {
@@ -48,6 +77,31 @@ export default function ContactSection({ onOpenCv }: ContactSectionProps) {
     }
     setError('');
     setSubmitted(true);
+  };
+
+  const handleDownloadBrief = () => {
+    const content = [
+      `COLLABORATION BRIEF — ${profile.name}`,
+      '----------------------------------------',
+      `From: ${name}`,
+      `Email: ${email}`,
+      `Inquiry Type: ${subject}`,
+      '',
+      'Message:',
+      message,
+      '',
+      `Prepared on: ${new Date().toLocaleString()}`,
+    ].join('\n');
+
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Saba-Shah-Inquiry-${name.trim().replace(/\s+/g, '-') || 'Brief'}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const hasEmail = Boolean(contact.email && contact.email.trim().length > 0);
@@ -83,20 +137,20 @@ export default function ContactSection({ onOpenCv }: ContactSectionProps) {
             </p>
 
             <dl className="mt-9 divide-y divide-[#FAF8F5]/10 border-y border-[#FAF8F5]/10">
-              <div className="flex items-center justify-between gap-4 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 py-4 sm:gap-4">
                 <dt className="flex items-center gap-3 text-xs font-semibold tracking-[0.14em] uppercase text-[#C69583]">
-                  <MapPin className="h-4 w-4" aria-hidden="true" />
+                  <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Location</span>
                 </dt>
                 <dd className="text-sm text-[#FAF8F5]">{contact.location}</dd>
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 py-4 sm:gap-4">
                 <dt className="flex items-center gap-3 text-xs font-semibold tracking-[0.14em] uppercase text-[#C69583]">
-                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Email</span>
                 </dt>
-                <dd className="text-sm">
+                <dd className="max-w-full break-all text-sm">
                   {hasEmail ? (
                     <a
                       href={`mailto:${contact.email}`}
@@ -110,12 +164,12 @@ export default function ContactSection({ onOpenCv }: ContactSectionProps) {
                 </dd>
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 py-4 sm:gap-4">
                 <dt className="flex items-center gap-3 text-xs font-semibold tracking-[0.14em] uppercase text-[#C69583]">
-                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>WhatsApp</span>
                 </dt>
-                <dd className="text-sm">
+                <dd className="max-w-full break-all text-sm">
                   {hasWhatsapp ? (
                     <a
                       href={`https://wa.me/${contact.whatsappNumber.replace(/\D/g, '')}`}
@@ -133,12 +187,12 @@ export default function ContactSection({ onOpenCv }: ContactSectionProps) {
                 </dd>
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 py-4 sm:gap-4">
                 <dt className="flex items-center gap-3 text-xs font-semibold tracking-[0.14em] uppercase text-[#C69583]">
-                  <Linkedin className="h-4 w-4" aria-hidden="true" />
+                  <Linkedin className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>LinkedIn</span>
                 </dt>
-                <dd className="text-sm">
+                <dd className="max-w-full break-all text-sm">
                   {hasLinkedin ? (
                     <a
                       href={contact.linkedinUrl}
@@ -179,15 +233,23 @@ export default function ContactSection({ onOpenCv }: ContactSectionProps) {
                     aria-hidden="true"
                   />
                   <h4 className="mt-4 font-serif text-3xl font-medium text-[#FAF8F5]">
-                    Message Prepared
+                    Brief Saved &amp; Ready
                   </h4>
                   <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#CFC8C0]">
                     Thank you, {name}. Your inquiry regarding{' '}
-                    <span className="text-[#E5DACD]">{subject}</span> has been
-                    recorded in this session.
+                    <span className="text-[#E5DACD]">{subject}</span> is saved
+                    locally in your browser.
                   </p>
-                  {hasEmail && (
-                    <div className="mt-6">
+                  <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleDownloadBrief}
+                      className="inline-flex items-center gap-2 border border-[#C69583]/60 px-5 py-2.5 text-xs font-semibold tracking-wider uppercase text-[#E5DACD] transition-colors hover:bg-[#C69583] hover:text-[#0B0B0D]"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Download Brief</span>
+                    </button>
+                    {hasEmail && (
                       <a
                         href={`mailto:${contact.email}?subject=${encodeURIComponent(
                           `${subject} — ${name}`,
@@ -198,8 +260,8 @@ export default function ContactSection({ onOpenCv }: ContactSectionProps) {
                       >
                         Send via Email App
                       </a>
-                    </div>
-                  )}
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => {

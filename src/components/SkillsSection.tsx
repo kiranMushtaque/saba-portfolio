@@ -22,7 +22,7 @@ export default function SkillsSection() {
               delay={gIdx * 0.08}
               className={gIdx === 0 ? 'lg:col-span-7' : 'lg:col-span-5'}
             >
-              <div className="h-full border border-[#1C1C1F]/12 bg-[#F3ECE4]/55 p-7 sm:p-9">
+              <div className="h-full border border-[#1C1C1F]/12 bg-[#F3ECE4]/55 p-5 sm:p-9">
                 <h3 className="font-serif text-2xl font-medium text-[#141416]">
                   {group.title}
                 </h3>

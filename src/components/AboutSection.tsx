@@ -1,10 +1,12 @@
-import { portfolioData } from '../data/portfolioData';
+import { usePortfolioData } from '../context/PortfolioOverridesContext';
 import PhotoPlaceholder from './PhotoPlaceholder';
 import Reveal from './Reveal';
 import SectionHeading from './SectionHeading';
+import Tilt3DCard from './Tilt3DCard';
 
 export default function AboutSection() {
-  const { about, profile } = portfolioData;
+  const { effectiveData } = usePortfolioData();
+  const { about, profile } = effectiveData;
 
   return (
     <section
@@ -13,9 +15,9 @@ export default function AboutSection() {
     >
       <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
         <div className="grid grid-cols-1 items-stretch gap-12 lg:grid-cols-12 lg:gap-16">
-          {/* Left Column: Profile Photo Placeholder */}
+          {/* Left Column: Profile Photo Placeholder with 3D Tilt */}
           <Reveal className="lg:col-span-5">
-            <div className="h-full max-w-md lg:max-w-none">
+            <Tilt3DCard className="h-full max-w-md lg:max-w-none" maxTilt={4}>
               <PhotoPlaceholder
                 src={profile.profileImage}
                 alt={`${profile.name} portrait`}
@@ -23,7 +25,7 @@ export default function AboutSection() {
                 aspectClass="aspect-[3/4] lg:h-full lg:min-h-[440px]"
                 variant="light"
               />
-            </div>
+            </Tilt3DCard>
           </Reveal>
 
           {/* Right Column: About Narrative */}

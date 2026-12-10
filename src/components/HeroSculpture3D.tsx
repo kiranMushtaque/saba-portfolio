@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
-import { RotateCcw, Pause, Play } from 'lucide-react';
+import { Pause, Play, RotateCcw } from 'lucide-react';
 
 // Pre-allocated math helpers outside render loop (zero GC)
 const _dummy = new THREE.Object3D();
@@ -28,9 +28,9 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 128);
-    grad.addColorStop(0, 'rgba(0, 0, 0, 0.68)');
-    grad.addColorStop(0.45, 'rgba(0, 0, 0, 0.28)');
+    const grad = ctx.createRadialGradient(128, 128, 10, 128, 128, 128);
+    grad.addColorStop(0, 'rgba(0, 0, 0, 0.72)');
+    grad.addColorStop(0.45, 'rgba(198, 149, 131, 0.14)');
     grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 256, 256);
@@ -40,25 +40,46 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function createBrushedMetalTexture(): THREE.CanvasTexture {
+function createSilkSheenTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#c8c8c8';
+    ctx.fillStyle = '#d4d4d4';
     ctx.fillRect(0, 0, 256, 256);
     for (let y = 0; y < 256; y += 2) {
-      const shade = 180 + Math.floor(Math.sin(y * 0.4) * 20 + (y % 5) * 6);
-      ctx.fillStyle = `rgb(${shade}, ${shade}, ${shade})`;
+      const val = 195 + Math.floor(Math.sin(y * 0.25) * 25);
+      ctx.fillStyle = `rgb(${val}, ${val}, ${val})`;
       ctx.fillRect(0, y, 256, 1);
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 3);
+  tex.repeat.set(6, 2);
   return tex;
+}
+
+function createCoutureRibbonGeometry(
+  rx: number,
+  ry: number,
+  rz: number,
+  twistFreq: number,
+  tubeRadius: number,
+  phaseOffset: number,
+): THREE.TubeGeometry {
+  const points: THREE.Vector3[] = [];
+  const steps = 96;
+  for (let i = 0; i < steps; i++) {
+    const t = (i / steps) * Math.PI * 2 + phaseOffset;
+    const x = Math.sin(t) * rx + Math.sin(t * 2) * 0.24;
+    const y = Math.sin(t * twistFreq) * ry;
+    const z = Math.cos(t) * rz + Math.cos(t * 2) * 0.22;
+    points.push(new THREE.Vector3(x, y, z));
+  }
+  const curve = new THREE.CatmullRomCurve3(points, true, 'centripetal');
+  return new THREE.TubeGeometry(curve, 220, tubeRadius, 24, true);
 }
 
 export default function HeroSculpture3D() {
@@ -93,12 +114,12 @@ export default function HeroSculpture3D() {
       return;
     }
 
-    const width = Math.max(container.clientWidth, 320);
-    const height = Math.max(container.clientHeight, 320);
+    const width = Math.max(container.clientWidth, 240);
+    const height = Math.max(container.clientHeight, 300);
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.22;
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = !isSoftwareGl;
@@ -112,280 +133,251 @@ export default function HeroSculpture3D() {
     container.appendChild(canvas);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x0b0b0d, 0.045);
 
-    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
-    camera.position.set(0, 0.55, 7.6);
+    const initialAspect = width / height;
+    const camera = new THREE.PerspectiveCamera(35, initialAspect, 0.1, 100);
+    camera.position.set(
+      0,
+      0.35,
+      initialAspect < 1 ? 7.9 / Math.max(initialAspect, 0.72) : 7.6,
+    );
     camera.lookAt(0, 0, 0);
 
-    // Studio environment reflection via RoomEnvironment
+    // Rich studio IBL reflections
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTexture;
     pmremGenerator.dispose();
 
-    // 3-Point Warm / Cool Studio Lighting Rig
-    const hemiLight = new THREE.HemisphereLight(0xeef2f8, 0x2a201b, 0.75);
+    // Luxury Fashion Studio Lighting
+    const hemiLight = new THREE.HemisphereLight(0xfef3ec, 0x241a18, 0.85);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff0e2, 2.2);
-    keyLight.position.set(4.5, 6.2, 5.0);
+    const keyLight = new THREE.DirectionalLight(0xfff1e6, 2.4);
+    keyLight.position.set(4.5, 6.0, 5.2);
     keyLight.castShadow = !isSoftwareGl;
     keyLight.shadow.mapSize.set(1024, 1024);
-    keyLight.shadow.camera.near = 1;
-    keyLight.shadow.camera.far = 20;
-    keyLight.shadow.camera.left = -4;
-    keyLight.shadow.camera.right = 4;
-    keyLight.shadow.camera.top = 4;
-    keyLight.shadow.camera.bottom = -4;
     keyLight.shadow.bias = -0.0005;
     keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xd99e8b, 1.5);
-    rimLight.position.set(-5.0, 2.5, -4.5);
-    scene.add(rimLight);
+    // Dynamic orbiting rose-gold shimmer light
+    const shimmerLight = new THREE.PointLight(0xe5a490, 6.5, 14, 1.8);
+    shimmerLight.position.set(-3.2, 2.2, 3.0);
+    scene.add(shimmerLight);
 
-    const fillLight = new THREE.DirectionalLight(0xf3ece4, 0.65);
-    fillLight.position.set(-4.0, -2.0, 3.5);
-    scene.add(fillLight);
+    const rimLight = new THREE.DirectionalLight(0xd99e8b, 1.8);
+    rimLight.position.set(-4.5, 2.0, -4.5);
+    scene.add(rimLight);
 
     if (!isSoftwareGl) {
       RectAreaLightUniformsLib.init();
-      const softbox = new THREE.RectAreaLight(0xffe6d8, 2.4, 3.5, 1.6);
-      softbox.position.set(3.2, 2.4, 3.6);
+      const softbox = new THREE.RectAreaLight(0xffe7dc, 3.0, 4.0, 2.0);
+      softbox.position.set(3.4, 2.2, 3.8);
       softbox.lookAt(0, 0, 0);
       scene.add(softbox);
     }
 
-    // Procedural Textures & Materials
-    const brushedTexture = createBrushedMetalTexture();
-    brushedTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    // Silk / Brushed Rose-Gold Materials
+    const silkTex = createSilkSheenTexture();
+    silkTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
-    const roseGoldMat = new THREE.MeshPhysicalMaterial({
-      color: 0xd49e8b,
+    const roseGoldSilkMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd99e8b,
       metalness: 0.94,
-      roughness: 0.18,
-      roughnessMap: brushedTexture,
-      anisotropy: 0.85,
-      anisotropyRotation: 0.4,
-      clearcoat: 0.35,
-      clearcoatRoughness: 0.2,
-    });
-
-    const champagneBeigeMat = new THREE.MeshPhysicalMaterial({
-      color: 0xe9dfd4,
-      metalness: 0.32,
-      roughness: 0.42,
-      clearcoat: 0.2,
-    });
-
-    const obsidianMat = new THREE.MeshPhysicalMaterial({
-      color: 0x16161a,
-      metalness: 0.28,
-      roughness: 0.38,
+      roughness: 0.14,
+      roughnessMap: silkTex,
+      anisotropy: 0.9,
+      anisotropyRotation: 0.25,
       clearcoat: 0.65,
-      clearcoatRoughness: 0.18,
+      clearcoatRoughness: 0.12,
     });
 
-    const champagneWireMat = new THREE.MeshStandardMaterial({
-      color: 0xc69583,
-      metalness: 0.85,
-      roughness: 0.24,
+    const champagnePearlMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf4ece3,
+      metalness: 0.18,
+      roughness: 0.22,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.1,
+      sheen: 1.0,
+      sheenRoughness: 0.28,
+      sheenColor: new THREE.Color(0xffe0d3),
+      iridescence: 0.45,
+      iridescenceIOR: 1.3,
     });
 
-    // Composite Sculpture Root Group (9+ distinct parts across 3 silhouette scales)
+    const iridescentObsidianMat = new THREE.MeshPhysicalMaterial({
+      color: 0x141316,
+      metalness: 0.35,
+      roughness: 0.12,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      iridescence: 0.85,
+      iridescenceIOR: 1.38,
+      iridescenceThicknessRange: [180, 420],
+    });
+
+    const roseOrbiterMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      metalness: 0.65,
+      roughness: 0.15,
+      clearcoat: 0.85,
+    });
+
     const sculptureGroup = new THREE.Group();
     scene.add(sculptureGroup);
 
     const disposables: Array<{ dispose: () => void }> = [
-      brushedTexture,
-      roseGoldMat,
-      champagneBeigeMat,
-      obsidianMat,
-      champagneWireMat,
+      silkTex,
+      roseGoldSilkMat,
+      champagnePearlMat,
+      iridescentObsidianMat,
+      roseOrbiterMat,
       envTexture,
     ];
 
-    // 1. Primary Silhouette: Beveled Architectural Brand Monolith (ExtrudeGeometry)
-    const diamondShape = new THREE.Shape();
-    diamondShape.moveTo(0, 1.15);
-    diamondShape.lineTo(0.72, 0.22);
-    diamondShape.lineTo(0.45, -1.05);
-    diamondShape.lineTo(-0.45, -1.05);
-    diamondShape.lineTo(-0.72, 0.22);
-    diamondShape.closePath();
-
-    const monolithGeo = new THREE.ExtrudeGeometry(diamondShape, {
-      depth: 0.26,
-      bevelEnabled: true,
-      bevelThickness: 0.09,
-      bevelSize: 0.08,
-      bevelSegments: 4,
-    });
-    monolithGeo.center();
-    monolithGeo.computeTangents();
-    disposables.push(monolithGeo);
-
-    const monolithMesh = new THREE.Mesh(monolithGeo, obsidianMat);
-    monolithMesh.castShadow = !isSoftwareGl;
-    monolithMesh.receiveShadow = !isSoftwareGl;
-    sculptureGroup.add(monolithMesh);
-
-    // 2. Inner Rose-Gold Core Frame (precision extruded trim)
-    const coreShape = new THREE.Shape();
-    coreShape.moveTo(0, 0.68);
-    coreShape.lineTo(0.42, 0.12);
-    coreShape.lineTo(0.26, -0.62);
-    coreShape.lineTo(-0.26, -0.62);
-    coreShape.lineTo(-0.42, 0.12);
-    coreShape.closePath();
-
-    const coreGeo = new THREE.ExtrudeGeometry(coreShape, {
-      depth: 0.44,
-      bevelEnabled: true,
-      bevelThickness: 0.04,
-      bevelSize: 0.04,
-      bevelSegments: 3,
-    });
-    coreGeo.center();
-    coreGeo.computeTangents();
-    disposables.push(coreGeo);
-
-    const coreMesh = new THREE.Mesh(coreGeo, roseGoldMat);
-    coreMesh.castShadow = !isSoftwareGl;
-    sculptureGroup.add(coreMesh);
-
-    // 3. Lathe Architectural Collar Axis Pin
-    const pinPoints = [
-      new THREE.Vector2(0.01, -1.48),
-      new THREE.Vector2(0.045, -1.38),
-      new THREE.Vector2(0.03, -1.2),
-      new THREE.Vector2(0.03, 1.2),
-      new THREE.Vector2(0.045, 1.38),
-      new THREE.Vector2(0.01, 1.48),
+    // 1. Primary Centerpiece: Sculpted Marquise / Teardrop Iridescent Gem Core
+    const gemPoints = [
+      new THREE.Vector2(0.0, -0.98),
+      new THREE.Vector2(0.18, -0.72),
+      new THREE.Vector2(0.46, -0.24),
+      new THREE.Vector2(0.54, 0.08),
+      new THREE.Vector2(0.42, 0.48),
+      new THREE.Vector2(0.14, 0.86),
+      new THREE.Vector2(0.0, 1.04),
     ];
-    const axisGeo = new THREE.LatheGeometry(pinPoints, 24);
-    disposables.push(axisGeo);
-    const axisMesh = new THREE.Mesh(axisGeo, champagneBeigeMat);
-    sculptureGroup.add(axisMesh);
+    const gemGeo = new THREE.LatheGeometry(gemPoints, 48);
+    gemGeo.computeTangents();
+    disposables.push(gemGeo);
 
-    // 4-6. Secondary Read: Three Interlocking Gimbal Orbital Rings
-    const outerRingGeo = new THREE.TorusGeometry(1.92, 0.028, 20, 110);
-    const midRingGeo = new THREE.TorusGeometry(1.62, 0.022, 18, 96);
-    const innerRingGeo = new THREE.TorusGeometry(1.32, 0.018, 16, 84);
-    disposables.push(outerRingGeo, midRingGeo, innerRingGeo);
+    const gemMesh = new THREE.Mesh(gemGeo, iridescentObsidianMat);
+    gemMesh.castShadow = !isSoftwareGl;
+    sculptureGroup.add(gemMesh);
 
-    const outerRingGroup = new THREE.Group();
-    const outerRingMesh = new THREE.Mesh(outerRingGeo, roseGoldMat);
-    outerRingMesh.castShadow = !isSoftwareGl;
-    outerRingGroup.add(outerRingMesh);
-    outerRingGroup.rotation.set(Math.PI * 0.16, Math.PI * 0.08, 0);
-    sculptureGroup.add(outerRingGroup);
+    // 2. Delicate Rose-Gold Equatorial Collar Halo around the Gem
+    const collarRingGeo = new THREE.TorusGeometry(0.68, 0.022, 20, 96);
+    disposables.push(collarRingGeo);
+    const collarRing = new THREE.Mesh(collarRingGeo, roseGoldSilkMat);
+    collarRing.rotation.x = Math.PI * 0.42;
+    collarRing.rotation.y = Math.PI * 0.14;
+    sculptureGroup.add(collarRing);
 
-    const midRingGroup = new THREE.Group();
-    const midRingMesh = new THREE.Mesh(midRingGeo, champagneBeigeMat);
-    midRingGroup.add(midRingMesh);
-    midRingGroup.rotation.set(-Math.PI * 0.24, Math.PI * 0.22, 0);
-    sculptureGroup.add(midRingGroup);
+    // 3. Sculpted Finial Tips (Top & Bottom Rose-Gold Accents)
+    const finialGeo = new THREE.ConeGeometry(0.075, 0.24, 24);
+    disposables.push(finialGeo);
+    const topFinial = new THREE.Mesh(finialGeo, roseGoldSilkMat);
+    topFinial.position.set(0, 1.24, 0);
+    sculptureGroup.add(topFinial);
 
-    const innerRingGroup = new THREE.Group();
-    const innerRingMesh = new THREE.Mesh(innerRingGeo, champagneWireMat);
-    innerRingGroup.add(innerRingMesh);
-    innerRingGroup.rotation.set(Math.PI * 0.36, -Math.PI * 0.14, 0);
-    sculptureGroup.add(innerRingGroup);
+    const bottomFinial = new THREE.Mesh(finialGeo, roseGoldSilkMat);
+    bottomFinial.rotation.x = Math.PI;
+    bottomFinial.position.set(0, -1.2, 0);
+    sculptureGroup.add(bottomFinial);
 
-    // 7. Accent Detail: Precision Collar Nodes mounted on Outer Ring
-    const collarGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.1, 16);
-    disposables.push(collarGeo);
-    for (let i = 0; i < 4; i++) {
-      const angle = (i * Math.PI) / 2;
-      const collar = new THREE.Mesh(collarGeo, champagneBeigeMat);
-      collar.position.set(Math.cos(angle) * 1.92, Math.sin(angle) * 1.92, 0);
-      collar.rotation.z = angle;
-      outerRingGroup.add(collar);
+    // 4. Sweeping Couture Rose-Gold Silk Ribbon (Closed Lissajous 3D Loop)
+    const roseRibbonGeo = createCoutureRibbonGeometry(
+      1.68,
+      0.92,
+      1.48,
+      2,
+      0.055,
+      0,
+    );
+    roseRibbonGeo.computeTangents();
+    disposables.push(roseRibbonGeo);
+    const roseRibbonGroup = new THREE.Group();
+    const roseRibbonMesh = new THREE.Mesh(roseRibbonGeo, roseGoldSilkMat);
+    roseRibbonMesh.castShadow = !isSoftwareGl;
+    roseRibbonGroup.add(roseRibbonMesh);
+    roseRibbonGroup.rotation.set(0.22, 0.15, -0.18);
+    sculptureGroup.add(roseRibbonGroup);
+
+    // 5. Counter-Sweeping Champagne Pearl Silk Ribbon
+    const pearlRibbonGeo = createCoutureRibbonGeometry(
+      1.44,
+      1.08,
+      1.32,
+      2,
+      0.036,
+      Math.PI * 0.55,
+    );
+    pearlRibbonGeo.computeTangents();
+    disposables.push(pearlRibbonGeo);
+    const pearlRibbonGroup = new THREE.Group();
+    const pearlRibbonMesh = new THREE.Mesh(pearlRibbonGeo, champagnePearlMat);
+    pearlRibbonMesh.castShadow = !isSoftwareGl;
+    pearlRibbonGroup.add(pearlRibbonMesh);
+    pearlRibbonGroup.rotation.set(-0.28, -0.35, 0.24);
+    sculptureGroup.add(pearlRibbonGroup);
+
+    // 6. Sleek Outer Rose-Gold Hairline Halo
+    const haloGeo = new THREE.TorusGeometry(2.05, 0.012, 16, 128);
+    disposables.push(haloGeo);
+    const haloMesh = new THREE.Mesh(haloGeo, roseGoldSilkMat);
+    haloMesh.rotation.set(Math.PI * 0.44, -Math.PI * 0.12, 0);
+    sculptureGroup.add(haloMesh);
+
+    // 7. Instanced Floating Pearls & Rose-Gold Dewdrops (36 elements)
+    const pearlCount = 36;
+    const pearlGeo = new THREE.SphereGeometry(0.05, 16, 16);
+    disposables.push(pearlGeo);
+    const pearlsInstanced = new THREE.InstancedMesh(
+      pearlGeo,
+      roseOrbiterMat,
+      pearlCount,
+    );
+    pearlsInstanced.frustumCulled = false;
+
+    const pearlOrbits = Array.from({ length: pearlCount }, (_, i) => {
+      const t = (i / pearlCount) * Math.PI * 2;
+      return {
+        angle: t,
+        radius: 1.25 + (i % 5) * 0.25,
+        yBase: Math.sin(t * 2) * 1.05,
+        speed: 0.12 + (i % 4) * 0.035,
+        scale: 0.45 + (i % 4) * 0.26,
+      };
+    });
+
+    const ivoryColor = new THREE.Color(0xfaf8f5);
+    const roseAccentColor = new THREE.Color(0xd99e8b);
+    const champagneColor = new THREE.Color(0xe5dacd);
+    for (let i = 0; i < pearlCount; i++) {
+      const c =
+        i % 3 === 0 ? ivoryColor : i % 3 === 1 ? roseAccentColor : champagneColor;
+      pearlsInstanced.setColorAt(i, c);
     }
+    if (pearlsInstanced.instanceColor) {
+      pearlsInstanced.instanceColor.needsUpdate = true;
+    }
+    scene.add(pearlsInstanced);
 
-    // 8. Architectural Pedestal Base Ring (grounded at bottom)
-    const basePoints = [
-      new THREE.Vector2(0.95, 0),
-      new THREE.Vector2(1.18, 0),
-      new THREE.Vector2(1.14, 0.06),
-      new THREE.Vector2(0.88, 0.08),
-      new THREE.Vector2(0.85, 0.02),
-    ];
-    const baseGeo = new THREE.LatheGeometry(basePoints, 48);
-    disposables.push(baseGeo);
-    const pedestalMesh = new THREE.Mesh(baseGeo, obsidianMat);
-    pedestalMesh.position.set(0, -2.06, 0);
-    pedestalMesh.receiveShadow = !isSoftwareGl;
-    scene.add(pedestalMesh);
-
-    const pedestalRimGeo = new THREE.TorusGeometry(1.15, 0.012, 12, 64);
-    disposables.push(pedestalRimGeo);
-    const pedestalRim = new THREE.Mesh(pedestalRimGeo, roseGoldMat);
-    pedestalRim.rotation.x = Math.PI / 2;
-    pedestalRim.position.set(0, -2.01, 0);
-    scene.add(pedestalRim);
-
-    // Contact Shadow Ground Plane
+    // 8. Ground Contact Glow / Soft Shadow Plane
     const shadowTex = createContactShadowTexture();
-    const shadowGeo = new THREE.PlaneGeometry(3.8, 3.8);
+    const shadowGeo = new THREE.PlaneGeometry(4.4, 4.4);
     const shadowMat = new THREE.MeshBasicMaterial({
       map: shadowTex,
       transparent: true,
       depthWrite: false,
-      opacity: 0.72,
+      opacity: 0.78,
     });
     disposables.push(shadowTex, shadowGeo, shadowMat);
-    const contactShadowPlane = new THREE.Mesh(shadowGeo, shadowMat);
-    contactShadowPlane.rotation.x = -Math.PI / 2;
-    contactShadowPlane.position.set(0, -2.08, 0);
-    scene.add(contactShadowPlane);
-
-    // 9. Instanced Orbital Kinetic Facets (>20 repeated elements -> InstancedMesh)
-    const facetCount = 24;
-    const facetGeo = new THREE.OctahedronGeometry(0.042, 0);
-    disposables.push(facetGeo);
-    const facetsInstanced = new THREE.InstancedMesh(
-      facetGeo,
-      roseGoldMat,
-      facetCount,
-    );
-    facetsInstanced.frustumCulled = false;
-
-    const facetOrbitData = Array.from({ length: facetCount }, (_, i) => {
-      const t = (i / facetCount) * Math.PI * 2;
-      return {
-        angle: t,
-        radius: 2.25 + (i % 3) * 0.24,
-        yOffset: Math.sin(t * 2.5) * 0.85,
-        speed: 0.14 + (i % 4) * 0.03,
-        scale: 0.75 + (i % 3) * 0.28,
-      };
-    });
-
-    const warmBeigeColor = new THREE.Color(0xf3ece4);
-    const roseColor = new THREE.Color(0xd49e8b);
-    for (let i = 0; i < facetCount; i++) {
-      facetsInstanced.setColorAt(i, i % 3 === 0 ? warmBeigeColor : roseColor);
-    }
-    if (facetsInstanced.instanceColor) {
-      facetsInstanced.instanceColor.needsUpdate = true;
-    }
-    scene.add(facetsInstanced);
+    const contactShadow = new THREE.Mesh(shadowGeo, shadowMat);
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.set(0, -1.92, 0);
+    scene.add(contactShadow);
 
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
     }
 
-    // Pointer interaction state (drag + gentle parallax)
+    // Pointer drag + fluid parallax state
     let isDragging = false;
     let prevX = 0;
     let prevY = 0;
-    let targetRotY = -0.22;
+    let targetRotY = -0.18;
     let targetRotX = 0.08;
-    let currentRotY = -0.22;
+    let currentRotY = -0.18;
     let currentRotX = 0.08;
     let pointerOffsetX = 0;
     let pointerOffsetY = 0;
@@ -401,15 +393,15 @@ export default function HeroSculpture3D() {
       if (rect.width > 0 && rect.height > 0) {
         const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-        pointerOffsetX = nx * 0.14;
-        pointerOffsetY = ny * 0.09;
+        pointerOffsetX = nx * 0.2;
+        pointerOffsetY = ny * 0.12;
       }
       if (!isDragging) return;
       const dx = e.clientX - prevX;
       const dy = e.clientY - prevY;
       prevX = e.clientX;
       prevY = e.clientY;
-      targetRotY += dx * 0.008;
+      targetRotY += dx * 0.009;
       targetRotX = THREE.MathUtils.clamp(targetRotX + dy * 0.006, -0.65, 0.65);
     };
 
@@ -421,12 +413,13 @@ export default function HeroSculpture3D() {
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
 
-    // ResizeObserver for responsive container sizing
     const handleResize = () => {
       if (!container) return;
-      const w = Math.max(container.clientWidth, 280);
-      const h = Math.max(container.clientHeight, 280);
-      camera.aspect = w / h;
+      const w = Math.max(container.clientWidth, 240);
+      const h = Math.max(container.clientHeight, 300);
+      const aspect = w / h;
+      camera.aspect = aspect;
+      camera.position.z = aspect < 1 ? 7.9 / Math.max(aspect, 0.72) : 7.6;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
@@ -434,17 +427,11 @@ export default function HeroSculpture3D() {
     const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(container);
 
-    // WebGL context loss safety
-    const onContextLost = (e: Event) => {
-      e.preventDefault();
-    };
-    const onContextRestored = () => {
-      renderer.render(scene, camera);
-    };
+    const onContextLost = (e: Event) => e.preventDefault();
+    const onContextRestored = () => renderer.render(scene, camera);
     canvas.addEventListener('webglcontextlost', onContextLost);
     canvas.addEventListener('webglcontextrestored', onContextRestored);
 
-    // Animation loop with software WebGL afterDraw pacing
     let frameId = 0;
     let disposed = false;
     const clock = new THREE.Clock();
@@ -476,25 +463,30 @@ export default function HeroSculpture3D() {
 
     function updateScene(delta: number, elapsed: number) {
       if (resetTriggerRef.current) {
-        targetRotY = -0.22;
+        targetRotY = -0.18;
         targetRotX = 0.08;
         resetTriggerRef.current = false;
       }
 
       if (autoSpinRef.current && !isDragging && !prefersReducedMotion) {
-        targetRotY += delta * 0.24;
+        targetRotY += delta * 0.28;
       }
+
+      const scrollDepth =
+        typeof window !== 'undefined'
+          ? Math.min(window.scrollY / 850, 1) * 0.55
+          : 0;
 
       currentRotY = THREE.MathUtils.damp(
         currentRotY,
-        targetRotY + pointerOffsetX,
-        5.5,
+        targetRotY + pointerOffsetX + scrollDepth,
+        5.0,
         delta,
       );
       currentRotX = THREE.MathUtils.damp(
         currentRotX,
-        targetRotX + pointerOffsetY,
-        5.5,
+        targetRotX + pointerOffsetY + scrollDepth * 0.22,
+        5.0,
         delta,
       );
 
@@ -502,29 +494,40 @@ export default function HeroSculpture3D() {
       sculptureGroup.rotation.x = currentRotX;
 
       if (!prefersReducedMotion) {
-        sculptureGroup.position.y = Math.sin(elapsed * 1.1) * 0.08;
-        outerRingGroup.rotation.z = elapsed * 0.16;
-        midRingGroup.rotation.y = elapsed * 0.24;
-        innerRingGroup.rotation.x = Math.PI * 0.36 + elapsed * 0.28;
+        // Gentle couture breathing float
+        sculptureGroup.position.y = Math.sin(elapsed * 1.15) * 0.1;
+
+        // Intertwining silk ribbons gliding smoothly
+        roseRibbonGroup.rotation.y = 0.15 + elapsed * 0.22;
+        roseRibbonGroup.rotation.z = -0.18 + Math.sin(elapsed * 0.6) * 0.09;
+
+        pearlRibbonGroup.rotation.y = -0.35 - elapsed * 0.18;
+        pearlRibbonGroup.rotation.x = -0.28 + Math.cos(elapsed * 0.55) * 0.08;
+
+        collarRing.rotation.z = elapsed * 0.35;
+        haloMesh.rotation.z = -elapsed * 0.12;
+
+        // Shimmer light orbiting for liquid rose-gold highlights
+        shimmerLight.position.x = Math.cos(elapsed * 0.55) * 3.6;
+        shimmerLight.position.z = Math.sin(elapsed * 0.55) * 3.6;
       }
 
-      for (let i = 0; i < facetCount; i++) {
-        const d = facetOrbitData[i];
+      for (let i = 0; i < pearlCount; i++) {
+        const d = pearlOrbits[i];
         const a = d.angle + (prefersReducedMotion ? 0 : elapsed * d.speed);
+        const bob = prefersReducedMotion ? 0 : Math.sin(elapsed * 1.4 + i) * 0.12;
         _dummy.position.set(
           Math.cos(a) * d.radius,
-          d.yOffset + (prefersReducedMotion ? 0 : Math.sin(elapsed * 1.3 + i) * 0.1),
+          d.yBase + bob,
           Math.sin(a) * d.radius,
         );
-        _dummy.rotation.set(a * 0.7, elapsed * 0.6 + i, 0);
         _dummy.scale.setScalar(d.scale);
         _dummy.updateMatrix();
-        facetsInstanced.setMatrixAt(i, _dummy.matrix);
+        pearlsInstanced.setMatrixAt(i, _dummy.matrix);
       }
-      facetsInstanced.instanceMatrix.needsUpdate = true;
+      pearlsInstanced.instanceMatrix.needsUpdate = true;
     }
 
-    // Initial render
     updateScene(0.016, 0);
     renderer.render(scene, camera);
 
@@ -569,7 +572,7 @@ export default function HeroSculpture3D() {
 
   if (!webglReady) {
     return (
-      <div className="relative flex h-full min-h-[380px] w-full items-center justify-center border border-[#C69583]/25 bg-[#121215] p-8 text-center">
+      <div className="relative flex h-full min-h-[340px] w-full items-center justify-center p-8 text-center sm:min-h-[420px]">
         <div>
           <p className="font-serif text-3xl text-[#FAF8F5]">Saba Shah</p>
           <p className="mt-2 text-xs tracking-[0.2em] uppercase text-[#C69583]">
@@ -581,16 +584,16 @@ export default function HeroSculpture3D() {
   }
 
   return (
-    <div className="relative h-full min-h-[400px] w-full select-none lg:min-h-[540px]">
+    <div className="relative h-full min-h-[360px] w-full select-none sm:min-h-[460px] lg:min-h-[580px]">
       {/* Isolated WebGL canvas container (no backdrop-filter overlays over canvas) */}
       <div
         ref={mountRef}
         className="h-full w-full cursor-grab active:cursor-grabbing"
-        aria-label="Interactive 3D architectural sculpture"
+        aria-label="Interactive 3D couture ribbon and pearl sculpture"
       />
 
-      {/* Minimal bottom control bar using solid/rgba surface (never backdrop-filter) */}
-      <div className="pointer-events-auto absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-3 border border-[#FAF8F5]/12 bg-[#141417]/90 px-3.5 py-1.5 text-[11px] text-[#E5DACD]">
+      {/* Sleek floating bottom control bar */}
+      <div className="pointer-events-auto absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-3 border border-[#FAF8F5]/12 bg-[#141417]/90 px-4 py-1.5 text-[11px] text-[#E5DACD]">
         <span className="hidden sm:inline whitespace-nowrap text-[#A8A097]">
           Drag to orbit
         </span>
@@ -604,7 +607,7 @@ export default function HeroSculpture3D() {
           aria-label={autoSpin ? 'Pause 3D rotation' : 'Resume 3D rotation'}
         >
           {autoSpin ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-          <span>{autoSpin ? 'Pause' : 'Rotate'}</span>
+          <span>{autoSpin ? 'Pause' : 'Animate'}</span>
         </button>
         <span className="text-[#FAF8F5]/20" aria-hidden="true">
           |
@@ -615,7 +618,7 @@ export default function HeroSculpture3D() {
             resetTriggerRef.current = true;
           }}
           className="inline-flex items-center gap-1.5 whitespace-nowrap text-[#E5DACD] transition-colors duration-150 hover:text-[#C69583] focus-visible:outline-2 focus-visible:outline-[#C69583]"
-          aria-label="Reset 3D camera angle"
+          aria-label="Reset 3D view"
         >
           <RotateCcw className="h-3 w-3" />
           <span>Reset</span>

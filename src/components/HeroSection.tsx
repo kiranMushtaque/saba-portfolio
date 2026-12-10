@@ -1,6 +1,6 @@
 import { ArrowDownRight, Download, MapPin } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
-import { portfolioData } from '../data/portfolioData';
+import { usePortfolioData } from '../context/PortfolioOverridesContext';
 import HeroSculpture3D from './HeroSculpture3D';
 
 interface HeroSectionProps {
@@ -9,7 +9,8 @@ interface HeroSectionProps {
 
 export default function HeroSection({ onOpenCv }: HeroSectionProps) {
   const prefersReducedMotion = useReducedMotion();
-  const { profile } = portfolioData;
+  const { effectiveData } = usePortfolioData();
+  const { profile } = effectiveData;
 
   const handleCvAction = () => {
     if (profile.cvUrl && profile.cvUrl.trim().length > 0) {
@@ -27,18 +28,18 @@ export default function HeroSection({ onOpenCv }: HeroSectionProps) {
   return (
     <section
       id="home"
-      className="relative overflow-hidden bg-[#0B0B0D] pt-24 pb-16 text-[#FAF8F5] sm:pt-28 sm:pb-24 lg:min-h-[calc(100vh-4rem)] lg:flex lg:items-center"
+      className="relative overflow-hidden bg-[#0B0B0D] pt-24 pb-14 text-[#FAF8F5] sm:pt-28 sm:pb-20 lg:min-h-[calc(100vh-4rem)] lg:flex lg:items-center"
     >
-      {/* Subtle ambient rose-gold radial glow */}
+      {/* Soft couture rose-gold ambient halo behind the 3D sculpture */}
       <div
-        className="pointer-events-none absolute -top-24 right-0 h-[480px] w-[480px] rounded-full bg-[#C69583]/8 blur-[120px]"
+        className="pointer-events-none absolute top-1/2 right-[-6%] h-[540px] w-[540px] -translate-y-1/2 rounded-full bg-[#C69583]/10 blur-[130px]"
         aria-hidden="true"
       />
 
       <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8">
-        <div className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* Left Column: Typography & Primary Actions */}
-          <div className="flex flex-col justify-center lg:col-span-7">
+        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
+          {/* Left Column: Editorial Typography & Primary Actions */}
+          <div className="relative z-10 flex flex-col justify-center lg:col-span-6">
             <motion.div
               initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
@@ -55,7 +56,7 @@ export default function HeroSection({ onOpenCv }: HeroSectionProps) {
               initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-4 font-serif text-5xl font-medium tracking-tight text-[#FAF8F5] sm:text-6xl lg:text-[4.25rem] lg:leading-[1.05]"
+              className="mt-4 font-serif text-5xl font-medium tracking-tight text-[#FAF8F5] sm:text-6xl lg:text-[4.5rem] lg:leading-[1.03]"
             >
               {profile.name}
             </motion.h1>
@@ -64,7 +65,7 @@ export default function HeroSection({ onOpenCv }: HeroSectionProps) {
               initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-4 font-serif text-2xl font-normal leading-snug text-[#E5DACD] sm:text-3xl"
+              className="mt-4 font-serif text-2xl font-normal italic leading-snug text-[#E5DACD] sm:text-3xl"
             >
               {profile.tagline}
             </motion.p>
@@ -92,7 +93,7 @@ export default function HeroSection({ onOpenCv }: HeroSectionProps) {
               initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.24, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-7 max-w-2xl space-y-4 text-[15px] leading-relaxed text-[#CFC8C0] sm:text-base"
+              className="mt-7 max-w-xl space-y-4 text-[15px] leading-relaxed text-[#CFC8C0] sm:text-base"
             >
               {profile.homeIntro.map((paragraph, index) => (
                 <p key={index}>{paragraph}</p>
@@ -130,11 +131,9 @@ export default function HeroSection({ onOpenCv }: HeroSectionProps) {
             </motion.div>
           </div>
 
-          {/* Right Column: Interactive 3D Architectural Centerpiece */}
-          <div className="lg:col-span-5">
-            <div className="h-full border border-[#FAF8F5]/10 bg-[#101013] p-2">
-              <HeroSculpture3D />
-            </div>
+          {/* Right Column: Seamless Floating 3D Sculpture (no rigid box frame) */}
+          <div className="lg:col-span-6">
+            <HeroSculpture3D />
           </div>
         </div>
       </div>
